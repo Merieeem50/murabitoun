@@ -9,9 +9,10 @@
         favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
         completedCourses: Array.isArray(saved.completedCourses) ? saved.completedCourses : [],
         activityDates: Array.isArray(saved.activityDates) ? saved.activityDates : [],
-        certificateName: typeof saved.certificateName === 'string' ? saved.certificateName : ''
+        certificateName: typeof saved.certificateName === 'string' ? saved.certificateName : '',
+        certificateGender: ['male', 'female'].includes(saved.certificateGender) ? saved.certificateGender : ''
       };
-    } catch { return { attempts: [], favorites: [], completedCourses: [], activityDates: [], certificateName: '' }; }
+    } catch { return { attempts: [], favorites: [], completedCourses: [], activityDates: [], certificateName: '', certificateGender: '' }; }
   };
   let progress = readProgress();
   let activeQuizCleanup = null;
@@ -153,7 +154,7 @@
     const percent = total ? Math.round(completed / total * 100) : 0;
     const streak = learningStreak();
     const eligible = total > 0 && completed === total && content.courses.every(courseRequirementsMet);
-    return `<div class="eyebrow">كل خطوة تُحسب</div><h1 class="section-title mb-4">تقدمي</h1><div class="row g-3 mb-4"><div class="col-6 col-lg-4"><div class="content-card p-4"><div class="stat-number">${completed}/${total}</div><div class="text-secondary">محاضرات أُنجزت</div></div></div><div class="col-6 col-lg-4"><div class="content-card p-4"><div class="stat-number">${streak} ${streak === 1 ? 'يوم' : 'أيام'}</div><div class="text-secondary">استمراريتك التعليمية</div></div></div><div class="col-12 col-lg-4"><div class="content-card p-4"><div class="stat-number">${average}%</div><div class="text-secondary">متوسط نتائج الاختبارات · ${attempts.length} محاولة</div></div></div></div><div class="content-card p-4 mb-4"><div class="d-flex justify-content-between gap-3 mb-2"><strong>التقدم الكلي</strong><strong>${percent}%</strong></div><div class="progress" role="progressbar" aria-label="نسبة إتمام الدورة" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:${percent}%"></div></div><p class="text-secondary mt-3 mb-0">${encouragement(streak)}</p></div><h2 class="h5 fw-bold mb-3">تقدم المحاضرات</h2>${courseGrid(content.courses)}<section class="content-card p-4 mt-4"><div class="eyebrow">شهادة إتمام الدورة</div><h2 class="h5 fw-bold mt-1">أنشئ شهادتك</h2><p class="text-secondary">أكمل جميع المحاضرات، وأجب عن جميع أسئلة الاختبارات المطلوبة محققاً 50% على الأقل في كل اختبار.</p><form id="certificate-form" class="row g-2 align-items-end"><div class="col-md-8"><label class="form-label fw-bold" for="certificate-name">الاسم الكامل كما سيظهر في الشهادة</label><input id="certificate-name" class="form-control" type="text" autocomplete="name" maxlength="100" required value="${safe(progress.certificateName)}"></div><div class="col-md-4"><button class="btn btn-basmala w-100" type="submit" ${eligible ? '' : 'disabled'}>تنزيل الشهادة PDF</button></div></form><p class="small text-secondary mt-3 mb-0">${eligible ? 'أصبحت مؤهلاً لإصدار الشهادة.' : `أتممت ${completed} من ${total} محاضرات. يظل التقدم والشهادة محفوظين على هذا الجهاز فقط.`}</p></section>${attempts.length ? `<button class="btn btn-outline-danger mt-4" data-clear>مسح تقدمي من هذا الجهاز</button>` : '<p class="text-secondary mt-4">ستظهر محاولاتك وأنشطة تعلمك هنا بعد البدء.</p>'}`;
+    return `<div class="eyebrow">كل خطوة تُحسب</div><h1 class="section-title mb-4">تقدمي</h1><div class="row g-3 mb-4"><div class="col-6 col-lg-4"><div class="content-card p-4"><div class="stat-number">${completed}/${total}</div><div class="text-secondary">محاضرات أُنجزت</div></div></div><div class="col-6 col-lg-4"><div class="content-card p-4"><div class="stat-number">${streak} ${streak === 1 ? 'يوم' : 'أيام'}</div><div class="text-secondary">استمراريتك التعليمية</div></div></div><div class="col-12 col-lg-4"><div class="content-card p-4"><div class="stat-number">${average}%</div><div class="text-secondary">متوسط نتائج الاختبارات · ${attempts.length} محاولة</div></div></div></div><div class="content-card p-4 mb-4"><div class="d-flex justify-content-between gap-3 mb-2"><strong>التقدم الكلي</strong><strong>${percent}%</strong></div><div class="progress" role="progressbar" aria-label="نسبة إتمام الدورة" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:${percent}%"></div></div><p class="text-secondary mt-3 mb-0">${encouragement(streak)}</p></div><h2 class="h5 fw-bold mb-3">تقدم المحاضرات</h2>${courseGrid(content.courses)}<section class="content-card p-4 mt-4"><div class="eyebrow">شهادة إتمام الدورة</div><h2 class="h5 fw-bold mt-1">أنشئ شهادتك</h2><p class="text-secondary">أكمل جميع المحاضرات، وأجب عن جميع أسئلة الاختبارات المطلوبة محققاً 50% على الأقل في كل اختبار.</p><form id="certificate-form" class="row g-2 align-items-end"><div class="col-md-6"><label class="form-label fw-bold" for="certificate-name">الاسم الكامل كما سيظهر في الشهادة</label><input id="certificate-name" class="form-control" type="text" autocomplete="name" maxlength="100" required value="${safe(progress.certificateName)}"></div><div class="col-md-3"><label class="form-label fw-bold" for="certificate-gender">قالب الشهادة</label><select id="certificate-gender" class="form-select" required><option value="" disabled ${progress.certificateGender ? '' : 'selected'}>اختر</option><option value="male" ${progress.certificateGender === 'male' ? 'selected' : ''}>طالب</option><option value="female" ${progress.certificateGender === 'female' ? 'selected' : ''}>طالبة</option></select></div><div class="col-md-3"><button class="btn btn-basmala w-100" type="submit" ${eligible ? '' : 'disabled'}>تنزيل الشهادة PDF</button></div></form><p class="small text-secondary mt-3 mb-0">${eligible ? 'أصبحت مؤهلاً لإصدار الشهادة.' : `أتممت ${completed} من ${total} محاضرات. يظل التقدم والشهادة محفوظين على هذا الجهاز فقط.`}</p></section>${attempts.length ? `<button class="btn btn-outline-danger mt-4" data-clear>مسح تقدمي من هذا الجهاز</button>` : '<p class="text-secondary mt-4">ستظهر محاولاتك وأنشطة تعلمك هنا بعد البدء.</p>'}`;
   }
 
   function makeCertificatePdf(jpegBytes, width, height) {
@@ -174,7 +175,7 @@
     const objects = [
       '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
       '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
-      '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n',
+      `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 ${(842 * height / width).toFixed(3)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`,
       `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`
     ];
     objects.forEach((object, index) => {
@@ -186,59 +187,34 @@
       }
     });
     offsets[5] = length;
-    const pageContent = 'q 842 0 0 595 0 0 cm /Im0 Do Q\n';
+    const pageContent = `q 842 0 0 ${(842 * height / width).toFixed(3)} 0 0 cm /Im0 Do Q\n`;
     addText(`5 0 obj\n<< /Length ${encoder.encode(pageContent).length} >>\nstream\n${pageContent}endstream\nendobj\n`);
     const xrefOffset = length;
     addText(`xref\n0 6\n0000000000 65535 f \n${offsets.slice(1).map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
     return new Blob(chunks, { type:'application/pdf' });
   }
 
-  async function showCertificate(name) {
-    const width = 2480;
-    const height = 1754;
+  async function showCertificate(name, gender) {
+    const templateUrl = content.certificateTemplates?.[gender];
+    if (!templateUrl) throw new Error('قالب الشهادة المختار غير متوفر.');
+    const image = new Image();
+    image.src = templateUrl;
+    await image.decode();
+    const width = image.naturalWidth;
+    const height = image.naturalHeight;
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext('2d');
     if (!context) throw new Error('تعذر تجهيز مساحة رسم الشهادة.');
-    if (content.certificateTemplate) {
-      const image = new Image();
-      image.src = content.certificateTemplate;
-      await image.decode();
-      const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
-      const imageWidth = image.naturalWidth * scale;
-      const imageHeight = image.naturalHeight * scale;
-      context.drawImage(image, (width - imageWidth) / 2, (height - imageHeight) / 2, imageWidth, imageHeight);
-    } else {
-      context.fillStyle = '#faf8f3';
-      context.fillRect(0, 0, width, height);
-      context.strokeStyle = '#c9a04a';
-      context.lineWidth = 8;
-      context.strokeRect(70, 70, width - 140, height - 140);
-      context.lineWidth = 2;
-      context.strokeRect(92, 92, width - 184, height - 184);
-      context.direction = 'rtl';
-      context.textAlign = 'center';
-      context.fillStyle = '#9b0a22';
-      context.font = '700 58px Tajawal, sans-serif';
-      context.fillText('مرابطون', width / 2, 390);
-      context.font = '800 112px Tajawal, sans-serif';
-      context.fillText('شهادة إتمام الدورة', width / 2, 590);
-      context.fillStyle = '#30272a';
-      context.font = '500 58px Tajawal, sans-serif';
-      context.fillText('تشهد منصة مرابطون بأن', width / 2, 760);
-      context.fillStyle = '#30272a';
-      context.font = '500 52px Tajawal, sans-serif';
-      context.fillText('قد أتمّ/أتمّت متطلبات الدورة التعليمية بنجاح.', width / 2, 1120);
-    }
+    context.drawImage(image, 0, 0, width, height);
+    await document.fonts.ready;
     context.direction = 'rtl';
     context.textAlign = 'center';
+    context.textBaseline = 'middle';
     context.fillStyle = '#76071a';
-    context.font = '800 94px Tajawal, sans-serif';
-    context.fillText(name, width / 2, 960, width - 360);
-    context.fillStyle = '#30272a';
-    context.font = '500 42px Tajawal, sans-serif';
-    context.fillText(new Date().toLocaleDateString('ar'), width / 2, height - 170);
+    context.font = `700 ${Math.round(height * 0.105)}px Tajawal, sans-serif`;
+    context.fillText(name, width / 2, height * 0.4, width * 0.82);
     const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94));
     if (!jpeg) throw new Error('تعذر تحويل الشهادة إلى صورة.');
     const pdf = makeCertificatePdf(new Uint8Array(await jpeg.arrayBuffer()), width, height);
@@ -300,19 +276,21 @@
     search?.addEventListener('input', filter); category?.addEventListener('change', filter);
     bindCourseButtons();
     document.querySelector('[data-clear]')?.addEventListener('click', () => {
-      if (confirm('هل تريد مسح كل نتائجك ومفضلاتك وحالات إتمام المقررات المحفوظة على هذا الجهاز؟')) { progress = { attempts: [], favorites: [], completedCourses: [], activityDates: [], certificateName: '' }; save(); render(); }
+      if (confirm('هل تريد مسح كل نتائجك ومفضلاتك وحالات إتمام المقررات المحفوظة على هذا الجهاز؟')) { progress = { attempts: [], favorites: [], completedCourses: [], activityDates: [], certificateName: '', certificateGender: '' }; save(); render(); }
     });
     const certificateForm = document.getElementById('certificate-form');
     certificateForm?.addEventListener('submit', event => {
       event.preventDefault();
       const name = certificateForm.querySelector('#certificate-name').value.trim();
-      if (!name) return;
+      const gender = certificateForm.querySelector('#certificate-gender').value;
+      if (!name || !gender) return;
       const complete = content.courses.length > 0 &&
         content.courses.every(course => progress.completedCourses.includes(course.id) && courseRequirementsMet(course));
       if (!complete) return;
       progress.certificateName = name;
+      progress.certificateGender = gender;
       save();
-      showCertificate(name).catch(error => {
+      showCertificate(name, gender).catch(error => {
         console.error('تعذر إنشاء شهادة الإتمام:', error);
         alert(error.message || 'تعذر إنشاء ملف الشهادة. حاول مرة أخرى.');
       });

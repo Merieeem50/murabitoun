@@ -1,7 +1,10 @@
 window.BASMALA_CONTENT = {
   "label": "محاضرات مرابطون",
   "introVideo": "./assets/hero.mp4",
-  "certificateTemplate": "",
+  "certificateTemplates": {
+    "male": "./assets/certificat_boy.png",
+    "female": "./assets/certificat_girl.png"
+  },
   "courses": [
     {
       "id": "lecture-nur-al-din",
