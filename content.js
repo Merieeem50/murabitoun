@@ -1,5 +1,7 @@
 window.BASMALA_CONTENT = {
   "label": "محاضرات مرابطون",
+  "introVideo": "./assets/hero.mp4",
+  "certificateTemplate": "",
   "courses": [
     {
       "id": "lecture-nur-al-din",
@@ -10,6 +12,7 @@ window.BASMALA_CONTENT = {
       "resourceType": "lecture",
       "category": "التاريخ الإسلامي",
       "description": "أسئلة من محاضرة شخصية نور الدين وطريق التحرير.",
+      "recordingUrl": "https://www.youtube.com/live/RLW9jMqdNiU?t=560&si=D773MvCM1bSxFDWE",
       "quizzes": [
         {
           "id": "quiz-nur-al-din",
@@ -177,6 +180,8 @@ window.BASMALA_CONTENT = {
       "resourceType": "lecture",
       "category": "القدس والأقصى",
       "description": "",
+      "transcriptPdf": "./assets/تفريغ_محاضرة_بين_الوعد_الحق_والوعد_المفترى_1.pdf",
+      "pdfPages": 31,
       "quizzes": []
     },
     {
@@ -188,6 +193,20 @@ window.BASMALA_CONTENT = {
       "resourceType": "lecture",
       "category": "القدس والأقصى",
       "description": "",
+      "transcriptPdf": "./assets/تفريغ_اللقاء_الرابع_من_ملتقى_مرابط_مع_المهندس_عمر_عاصي.pdf",
+      "pdfPages": 17,
+      "quizzes": []
+    },
+    {
+      "id": "lecture-6",
+      "title": "واقع الأقصى اليوم",
+      "lecturer": "",
+      "date": "2026-11-19",
+      "resourceType": "lecture",
+      "category": "القدس والأقصى",
+      "description": "",
+      "transcriptPdf": "./assets/تفريغ_محاضرة_واقع_المسجد_الأقصى_ومخططات_التهويد.pdf",
+      "pdfPages": 27,
       "quizzes": []
     },
     {
@@ -195,10 +214,12 @@ window.BASMALA_CONTENT = {
       "lectureNumber": 5,
       "title": "جيل التحرير",
       "lecturer": "أ. محمد خالد",
-      "date": "2026-11-19",
+      "date": "2026-11-24",
       "resourceType": "lecture",
       "category": "القدس والأقصى",
       "description": "",
+      "transcriptPdf": "./assets/جيل التحرير - تقديم أ. محمد خالد.pdf",
+      "pdfPages": 7,
       "quizzes": []
     }
   ]

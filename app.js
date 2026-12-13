@@ -7,9 +7,11 @@
       return {
         attempts: Array.isArray(saved.attempts) ? saved.attempts : [],
         favorites: Array.isArray(saved.favorites) ? saved.favorites : [],
-        completedCourses: Array.isArray(saved.completedCourses) ? saved.completedCourses : []
+        completedCourses: Array.isArray(saved.completedCourses) ? saved.completedCourses : [],
+        activityDates: Array.isArray(saved.activityDates) ? saved.activityDates : [],
+        certificateName: typeof saved.certificateName === 'string' ? saved.certificateName : ''
       };
-    } catch { return { attempts: [], favorites: [], completedCourses: [] }; }
+    } catch { return { attempts: [], favorites: [], completedCourses: [], activityDates: [], certificateName: '' }; }
   };
   let progress = readProgress();
   let activeQuizCleanup = null;
@@ -17,6 +19,52 @@
   const allQuizzes = () => content.courses.flatMap(course => (course.quizzes || []).map(quiz => ({ course, quiz })));
   const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[char]);
   const questionTotal = quizzes => quizzes.reduce((sum, quiz) => sum + (quiz.questions || []).length, 0);
+  const localDate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const recordActivity = () => {
+    progress.activityDates = [...new Set([...progress.activityDates, localDate(new Date())])];
+  };
+  const quizPassed = quiz => {
+    const total = (quiz.questions || []).length;
+    if (!total) return true;
+    return progress.attempts.some(attempt =>
+      attempt.quizId === quiz.id &&
+      attempt.percent >= 50 &&
+      Array.isArray(attempt.answers) &&
+      attempt.answers.length === total &&
+      attempt.answers.every(answer => answer.selectedAnswer !== null && answer.selectedAnswer !== undefined)
+    );
+  };
+  const courseRequirementsMet = course => (course.quizzes || []).every(quiz => quizPassed(quiz));
+  const learningStreak = () => {
+    const activeDates = new Set(progress.activityDates);
+    const today = new Date();
+    const cursor = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+    const todayKey = localDate(today);
+    if (!activeDates.has(todayKey)) cursor.setUTCDate(cursor.getUTCDate() - 1);
+    let days = 0;
+    while (activeDates.has(cursor.toISOString().slice(0, 10))) {
+      days++;
+      cursor.setUTCDate(cursor.getUTCDate() - 1);
+    }
+    return days;
+  };
+  const encouragement = streak => streak > 1
+    ? `رائع! حافظت على استمراريتك ${streak} أيام متتالية.`
+    : streak === 1
+      ? 'أحسنت، أنجزت نشاطاً تعليمياً اليوم. عُد غداً لمتابعة الاستمرارية.'
+      : 'ابدأ اليوم بخطوة تعليمية صغيرة؛ حلّ اختبار أو أتمم محاضرة لبدء استمراريتك.';
+  const readingMinutes = course => Number(course.readingMinutes) > 0
+    ? Math.ceil(Number(course.readingMinutes))
+    : Number(course.pdfPages) > 0
+      ? Math.ceil(Number(course.pdfPages) * 2)
+      : 0;
+  const formatMinutes = minutes => minutes === 1
+    ? 'دقيقة'
+    : minutes === 2
+      ? 'دقيقتان'
+      : minutes >= 3 && minutes <= 10
+        ? `${minutes} دقائق`
+        : `${minutes} دقيقة`;
   const formatCourseDate = value => {
     if (!value) return '';
     const [year, month, day] = value.split('-').map(Number);
@@ -39,17 +87,18 @@
 
   function courseCard(course) {
     const quizzes = course.quizzes || [];
-    const done = quizzes.filter(({ id }) => progress.attempts.some(attempt => attempt.quizId === id)).length;
+    const done = quizzes.filter(quizPassed).length;
     const percent = quizzes.length ? Math.round(done / quizzes.length * 100) : 0;
     const fav = progress.favorites.includes(course.id);
     const completed = progress.completedCourses.includes(course.id);
+    const canComplete = courseRequirementsMet(course);
     const resourceTypes = { lecture:'محاضرة', book:'كتاب', matn:'متن' };
     const courseDate = formatCourseDate(course.date);
     return `<article class="content-card p-4 d-flex flex-column gap-3">
       <div class="d-flex justify-content-between align-items-start"><span class="icon-box">${course.category === 'اللغة' ? 'ا' : course.category === 'الحاسوب' ? '⌘' : '◎'}</span>
       <button class="btn btn-sm ${fav ? 'btn-basmala' : 'btn-outline-basmala'}" data-favorite="${safe(course.id)}" aria-label="${fav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}">${fav ? '♥' : '♡'}</button></div>
       <div class="flex-grow-1"><div class="d-flex flex-wrap gap-2"><span class="category-label">${safe(resourceTypes[course.resourceType] || 'محاضرة')}</span><span class="category-label">${safe(course.category || 'عام')}</span>${course.lectureNumber ? `<span class="category-label">المحاضرة ${safe(course.lectureNumber)}</span>` : ''}</div><h2 class="h5 fw-bold mt-3">${safe(course.title)}</h2>${course.lecturer ? `<p class="text-secondary mb-1">المحاضر: ${safe(course.lecturer)}</p>` : ''}${courseDate ? `<p class="text-secondary mb-0">${safe(courseDate)}</p>` : ''}${course.description ? `<p class="text-secondary mt-2 mb-0">${safe(course.description)}</p>` : ''}</div>
-      <label class="form-check d-flex align-items-center gap-2 mb-0"><input class="form-check-input ms-0 mt-0" type="checkbox" data-course-completion="${safe(course.id)}" ${completed ? 'checked' : ''}><span class="form-check-label fw-bold">${completed ? 'تم إتمام المقرر' : 'أتممت المقرر'}</span></label>
+      <label class="form-check d-flex align-items-center gap-2 mb-0"><input class="form-check-input ms-0 mt-0" type="checkbox" data-course-completion="${safe(course.id)}" ${completed ? 'checked' : ''} ${!canComplete && !completed ? 'disabled' : ''}><span class="form-check-label fw-bold">${completed ? 'تم إتمام المحاضرة' : canComplete ? 'أتممت المحاضرة' : 'أكمل الاختبارات أولاً'}</span></label>
       ${quizzes.length ? `<div class="small text-secondary">${quizzes.length} اختبارات · ${questionTotal(quizzes)} أسئلة</div><div><div class="progress" role="progressbar" aria-label="تقدمك في ${safe(course.title)}" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:${percent}%"></div></div><div class="small text-secondary mt-1">أُنجز ${percent}% من الاختبارات</div></div>` : '<div class="small text-secondary">المحتوى قريبًا</div>'}
       <button class="btn btn-basmala w-100" data-course="${safe(course.id)}">عرض تفاصيل المقرر</button>
     </article>`;
@@ -57,6 +106,22 @@
   function courseGrid(courses) {
     if (!courses.length) return '<div class="alert alert-light border">لا توجد مقررات هنا بعد.</div>';
     return `<div class="row g-3 g-lg-4">${courses.map(course => `<div class="col-md-6 col-xl-4">${courseCard(course)}</div>`).join('')}</div>`;
+  }
+  function showIntroVideoModal() {
+    if (!content.introVideo) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'intro-video-dialog';
+    dialog.setAttribute('aria-labelledby', 'intro-video-title');
+    const videoType = String(content.introVideo).toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4';
+    dialog.innerHTML = `<button class="intro-video-close" type="button" aria-label="إغلاق الفيديو التعريفي">×</button><div class="intro-video-heading"><h2 id="intro-video-title">الفيديو التعريفي</h2><p>مرحباً بك في مرابطون</p></div><video controls autoplay muted playsinline preload="auto"><source src="${safe(content.introVideo)}" type="${videoType}">عذراً، لا يدعم متصفحك تشغيل هذا الفيديو.</video><p class="intro-video-hint">يمكنك تفعيل الصوت من أدوات الفيديو.</p>`;
+    document.body.append(dialog);
+    const video = dialog.querySelector('video');
+    dialog.querySelector('.intro-video-close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => video.pause(), { once:true });
+    dialog.showModal();
   }
   function home() {
     const quizzes = allQuizzes();
@@ -75,15 +140,114 @@
     const quizzes = course.quizzes || [];
     const courseDate = formatCourseDate(course.date);
     const lectureInfo = `<div class="content-card p-4 mb-4"><div class="d-flex flex-wrap gap-2 mb-3"><span class="category-label">${safe(course.category || 'مقرر')}</span>${course.lectureNumber ? `<span class="category-label">المحاضرة ${safe(course.lectureNumber)}</span>` : ''}</div><h1 class="section-title">${safe(course.title)}</h1>${course.lecturer ? `<p class="mb-1">المحاضر: ${safe(course.lecturer)}</p>` : ''}${courseDate ? `<p class="text-secondary mb-0">${safe(courseDate)}</p>` : ''}${course.description ? `<p class="text-secondary mt-3 mb-0">${safe(course.description)}</p>` : ''}</div>`;
-    const quizContent = quizzes.length ? `<div class="row g-3">${quizzes.map(quiz => `<div class="col-md-6"><article class="content-card p-4"><div class="d-flex justify-content-between gap-2"><div><h2 class="h5 fw-bold">${safe(quiz.title)}</h2>${quiz.description ? `<p class="text-secondary">${safe(quiz.description)}</p>` : ''}</div><span class="category-label">${quiz.mode === 'practice' ? 'تدريب' : 'اختبار'}</span></div><div class="small text-secondary mb-3">${(quiz.questions || []).length} أسئلة${progress.attempts.some(attempt => attempt.quizId === quiz.id) ? ' · أتممت هذا الاختبار سابقاً' : ''}</div><button class="btn btn-basmala" data-quiz="${safe(quiz.id)}">ابدأ الاختبار</button></article></div>`).join('')}</div>` : '<div class="alert alert-light border">المحتوى قريبًا</div>';
-    return `<button class="btn btn-link px-0 text-success" data-go="courses">← كل المقررات</button>${lectureInfo}${quizContent}`;
+    const minutes = readingMinutes(course);
+    const resources = course.transcriptPdf || course.recordingUrl ? `<section class="content-card p-4 mb-4"><h2 class="h5 fw-bold mb-3">مواد المحاضرة</h2><div class="d-flex flex-wrap gap-2">${course.transcriptPdf ? `<a class="btn btn-outline-basmala" href="${safe(course.transcriptPdf)}" download>تنزيل التفريغ PDF${minutes ? ` · قراءة ${minutes} د` : ''}</a>` : ''}${course.recordingUrl ? `<a class="btn btn-outline-basmala" href="${safe(course.recordingUrl)}" target="_blank" rel="noopener">مشاهدة التسجيل</a>` : ''}</div>${course.transcriptPdf && minutes ? `<p class="small text-secondary mt-3 mb-0">مدة القراءة التقديرية: ${formatMinutes(minutes)} (تقدير دقيقتين لكل صفحة).</p>` : ''}</section>` : '';
+    const quizContent = `<section><h2 class="section-title mb-3">أسئلة المحاضرة</h2>${quizzes.length ? `<div class="row g-3">${quizzes.map(quiz => `<div class="col-md-6"><article class="content-card p-4"><div class="d-flex justify-content-between gap-2"><div><h3 class="h5 fw-bold">${safe(quiz.title)}</h3>${quiz.description ? `<p class="text-secondary">${safe(quiz.description)}</p>` : ''}</div><span class="category-label">${quiz.mode === 'practice' ? 'تدريب' : 'اختبار'}</span></div><div class="small text-secondary mb-3">${(quiz.questions || []).length} أسئلة${quizPassed(quiz) ? ' · أتممت الاختبار بنجاح' : ''}</div>${quiz.questions.length ? `<button class="btn btn-basmala" data-quiz="${safe(quiz.id)}">ابدأ الاختبار</button>` : '<span class="text-secondary small">ستضاف الأسئلة لاحقاً.</span>'}</article></div>`).join('')}</div>` : '<div class="alert alert-light border">ستضاف أسئلة هذه المحاضرة لاحقاً.</div>'}</section>`;
+    return `<button class="btn btn-link px-0 text-success" data-go="courses">← كل المقررات</button>${lectureInfo}${resources}${quizContent}`;
   }
   function progressView() {
     const attempts = progress.attempts;
     const average = attempts.length ? Math.round(attempts.reduce((sum, attempt) => sum + attempt.percent, 0) / attempts.length) : 0;
-    const done = new Set(attempts.map(attempt => attempt.quizId)).size;
-    const total = allQuizzes().length;
-    return `<div class="eyebrow">كل خطوة تُحسب</div><h1 class="section-title mb-4">تقدمي</h1><div class="row g-3 mb-4"><div class="col-6 col-lg-4"><div class="content-card p-4"><div class="stat-number">${done}/${total}</div><div class="text-secondary">اختبارات أُنجزت</div></div></div><div class="col-6 col-lg-4"><div class="content-card p-4"><div class="stat-number">${average}%</div><div class="text-secondary">متوسط النتائج</div></div></div><div class="col-12 col-lg-4"><div class="content-card p-4"><div class="stat-number">${attempts.length}</div><div class="text-secondary">إجمالي المحاولات</div></div></div></div><h2 class="h5 fw-bold mb-3">تقدم المقررات</h2>${courseGrid(content.courses)}${attempts.length ? `<button class="btn btn-outline-danger mt-4" data-clear>مسح تقدمي من هذا الجهاز</button>` : '<p class="text-secondary">ابدأ اختباراً لتظهر تفاصيل تقدمك هنا.</p>'}`;
+    const completed = content.courses.filter(course => progress.completedCourses.includes(course.id) && courseRequirementsMet(course)).length;
+    const total = content.courses.length;
+    const percent = total ? Math.round(completed / total * 100) : 0;
+    const streak = learningStreak();
+    const eligible = total > 0 && completed === total && content.courses.every(courseRequirementsMet);
+    return `<div class="eyebrow">كل خطوة تُحسب</div><h1 class="section-title mb-4">تقدمي</h1><div class="row g-3 mb-4"><div class="col-6 col-lg-4"><div class="content-card p-4"><div class="stat-number">${completed}/${total}</div><div class="text-secondary">محاضرات أُنجزت</div></div></div><div class="col-6 col-lg-4"><div class="content-card p-4"><div class="stat-number">${streak} ${streak === 1 ? 'يوم' : 'أيام'}</div><div class="text-secondary">استمراريتك التعليمية</div></div></div><div class="col-12 col-lg-4"><div class="content-card p-4"><div class="stat-number">${average}%</div><div class="text-secondary">متوسط نتائج الاختبارات · ${attempts.length} محاولة</div></div></div></div><div class="content-card p-4 mb-4"><div class="d-flex justify-content-between gap-3 mb-2"><strong>التقدم الكلي</strong><strong>${percent}%</strong></div><div class="progress" role="progressbar" aria-label="نسبة إتمام الدورة" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:${percent}%"></div></div><p class="text-secondary mt-3 mb-0">${encouragement(streak)}</p></div><h2 class="h5 fw-bold mb-3">تقدم المحاضرات</h2>${courseGrid(content.courses)}<section class="content-card p-4 mt-4"><div class="eyebrow">شهادة إتمام الدورة</div><h2 class="h5 fw-bold mt-1">أنشئ شهادتك</h2><p class="text-secondary">أكمل جميع المحاضرات، وأجب عن جميع أسئلة الاختبارات المطلوبة محققاً 50% على الأقل في كل اختبار.</p><form id="certificate-form" class="row g-2 align-items-end"><div class="col-md-8"><label class="form-label fw-bold" for="certificate-name">الاسم الكامل كما سيظهر في الشهادة</label><input id="certificate-name" class="form-control" type="text" autocomplete="name" maxlength="100" required value="${safe(progress.certificateName)}"></div><div class="col-md-4"><button class="btn btn-basmala w-100" type="submit" ${eligible ? '' : 'disabled'}>تنزيل الشهادة PDF</button></div></form><p class="small text-secondary mt-3 mb-0">${eligible ? 'أصبحت مؤهلاً لإصدار الشهادة.' : `أتممت ${completed} من ${total} محاضرات. يظل التقدم والشهادة محفوظين على هذا الجهاز فقط.`}</p></section>${attempts.length ? `<button class="btn btn-outline-danger mt-4" data-clear>مسح تقدمي من هذا الجهاز</button>` : '<p class="text-secondary mt-4">ستظهر محاولاتك وأنشطة تعلمك هنا بعد البدء.</p>'}`;
+  }
+
+  function makeCertificatePdf(jpegBytes, width, height) {
+    const encoder = new TextEncoder();
+    const chunks = [];
+    const offsets = [0];
+    let length = 0;
+    const addText = text => {
+      const bytes = encoder.encode(text);
+      chunks.push(bytes);
+      length += bytes.length;
+    };
+    const addBytes = bytes => {
+      chunks.push(bytes);
+      length += bytes.length;
+    };
+    addText('%PDF-1.4\n');
+    const objects = [
+      '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+      '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+      '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n',
+      `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`
+    ];
+    objects.forEach((object, index) => {
+      offsets[index + 1] = length;
+      addText(object);
+      if (index === 3) {
+        addBytes(jpegBytes);
+        addText('\nendstream\nendobj\n');
+      }
+    });
+    offsets[5] = length;
+    const pageContent = 'q 842 0 0 595 0 0 cm /Im0 Do Q\n';
+    addText(`5 0 obj\n<< /Length ${encoder.encode(pageContent).length} >>\nstream\n${pageContent}endstream\nendobj\n`);
+    const xrefOffset = length;
+    addText(`xref\n0 6\n0000000000 65535 f \n${offsets.slice(1).map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
+    return new Blob(chunks, { type:'application/pdf' });
+  }
+
+  async function showCertificate(name) {
+    const width = 2480;
+    const height = 1754;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('تعذر تجهيز مساحة رسم الشهادة.');
+    if (content.certificateTemplate) {
+      const image = new Image();
+      image.src = content.certificateTemplate;
+      await image.decode();
+      const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+      const imageWidth = image.naturalWidth * scale;
+      const imageHeight = image.naturalHeight * scale;
+      context.drawImage(image, (width - imageWidth) / 2, (height - imageHeight) / 2, imageWidth, imageHeight);
+    } else {
+      context.fillStyle = '#faf8f3';
+      context.fillRect(0, 0, width, height);
+      context.strokeStyle = '#c9a04a';
+      context.lineWidth = 8;
+      context.strokeRect(70, 70, width - 140, height - 140);
+      context.lineWidth = 2;
+      context.strokeRect(92, 92, width - 184, height - 184);
+      context.direction = 'rtl';
+      context.textAlign = 'center';
+      context.fillStyle = '#9b0a22';
+      context.font = '700 58px Tajawal, sans-serif';
+      context.fillText('مرابطون', width / 2, 390);
+      context.font = '800 112px Tajawal, sans-serif';
+      context.fillText('شهادة إتمام الدورة', width / 2, 590);
+      context.fillStyle = '#30272a';
+      context.font = '500 58px Tajawal, sans-serif';
+      context.fillText('تشهد منصة مرابطون بأن', width / 2, 760);
+      context.fillStyle = '#30272a';
+      context.font = '500 52px Tajawal, sans-serif';
+      context.fillText('قد أتمّ/أتمّت متطلبات الدورة التعليمية بنجاح.', width / 2, 1120);
+    }
+    context.direction = 'rtl';
+    context.textAlign = 'center';
+    context.fillStyle = '#76071a';
+    context.font = '800 94px Tajawal, sans-serif';
+    context.fillText(name, width / 2, 960, width - 360);
+    context.fillStyle = '#30272a';
+    context.font = '500 42px Tajawal, sans-serif';
+    context.fillText(new Date().toLocaleDateString('ar'), width / 2, height - 170);
+    const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94));
+    if (!jpeg) throw new Error('تعذر تحويل الشهادة إلى صورة.');
+    const pdf = makeCertificatePdf(new Uint8Array(await jpeg.arrayBuffer()), width, height);
+    const url = URL.createObjectURL(pdf);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'شهادة-إتمام-الدورة.pdf';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   function historyView() {
     if (!progress.attempts.length) return '<div class="eyebrow">نتائجك السابقة</div><h1 class="section-title">مراجعاتي</h1><div class="alert alert-light border mt-4">لا توجد محاولات محفوظة بعد. ستجد نتائج اختباراتك هنا.</div>';
@@ -136,7 +300,22 @@
     search?.addEventListener('input', filter); category?.addEventListener('change', filter);
     bindCourseButtons();
     document.querySelector('[data-clear]')?.addEventListener('click', () => {
-      if (confirm('هل تريد مسح كل نتائجك ومفضلاتك وحالات إتمام المقررات المحفوظة على هذا الجهاز؟')) { progress = { attempts: [], favorites: [], completedCourses: [] }; save(); render(); }
+      if (confirm('هل تريد مسح كل نتائجك ومفضلاتك وحالات إتمام المقررات المحفوظة على هذا الجهاز؟')) { progress = { attempts: [], favorites: [], completedCourses: [], activityDates: [], certificateName: '' }; save(); render(); }
+    });
+    const certificateForm = document.getElementById('certificate-form');
+    certificateForm?.addEventListener('submit', event => {
+      event.preventDefault();
+      const name = certificateForm.querySelector('#certificate-name').value.trim();
+      if (!name) return;
+      const complete = content.courses.length > 0 &&
+        content.courses.every(course => progress.completedCourses.includes(course.id) && courseRequirementsMet(course));
+      if (!complete) return;
+      progress.certificateName = name;
+      save();
+      showCertificate(name).catch(error => {
+        console.error('تعذر إنشاء شهادة الإتمام:', error);
+        alert(error.message || 'تعذر إنشاء ملف الشهادة. حاول مرة أخرى.');
+      });
     });
     const quizForm = document.getElementById('quiz-form');
     if (quizForm) bindQuiz(quizForm);
@@ -206,6 +385,10 @@
       clearTimer();
       const question = questions[currentIndex];
       answers[currentIndex] = selected;
+      if (selected !== null) {
+        recordActivity();
+        save();
+      }
       const feedback = questionContainer.querySelector('.answer-feedback');
       const labels = [...questionContainer.querySelectorAll('.question-option')];
       questionContainer.querySelectorAll('input').forEach(input => { input.disabled = true; });
@@ -275,13 +458,17 @@
     }));
     document.querySelectorAll('[data-course-completion]').forEach(checkbox => checkbox.addEventListener('change', () => {
       const id = checkbox.dataset.courseCompletion;
+      const course = content.courses.find(item => item.id === id);
+      if (checkbox.checked && (!course || !courseRequirementsMet(course))) { render(); return; }
       progress.completedCourses = checkbox.checked
         ? [...new Set([...progress.completedCourses,id])]
         : progress.completedCourses.filter(item => item !== id);
+      if (checkbox.checked) recordActivity();
       save();
       render();
     }));
   }
   window.addEventListener('hashchange', render);
   render();
+  showIntroVideoModal();
 })();
